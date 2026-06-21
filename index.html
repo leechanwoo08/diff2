@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>미적분 3D 타겟 추적 시뮬레이터</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="simulator" aria-label="3차원 타겟 추적 미분 시뮬레이터">
+        <div class="stage">
+          <canvas id="trackingCanvas" aria-label="3차원 타겟과 조준 각속도 시각화"></canvas>
+          <div class="hud" aria-live="polite">
+            <span id="yawReadout">theta' = 0.000 rad/s</span>
+            <span id="pitchReadout">phi' = 0.000 rad/s</span>
+            <span id="omegaReadout">|omega| = 0.000 rad/s</span>
+          </div>
+        </div>
+
+        <aside class="controls" aria-label="변수 조절">
+          <header>
+            <p class="eyebrow">Calculus Tracking Lab</p>
+            <h1>3D 타겟 추적을 각속도 미분으로 분석하기</h1>
+          </header>
+
+          <div class="step-tabs" role="group" aria-label="탐구 단계">
+            <button id="step1" type="button" class="active">1 위치·각도</button>
+            <button id="step2" type="button">2 각속도</button>
+            <button id="step3" type="button">3 합성</button>
+            <button id="step4" type="button">4 지오데식</button>
+          </div>
+
+          <p id="stepDescription" class="step-description">
+            타겟 위치 r(t)에서 수평각 theta(t)와 수직각 phi(t)를 atan2 함수로 계산한다.
+          </p>
+
+          <div class="control-group">
+            <div class="control-label">
+              <label for="speed">타겟 시간 변화율</label>
+              <output id="speedValue" for="speed">1.00x</output>
+            </div>
+            <input id="speed" type="range" min="0.20" max="2.60" step="0.05" value="1.00" />
+            <div class="scale-row">
+              <span>느림</span>
+              <span>t 변화</span>
+              <span>빠름</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <label for="radius">수평 이동 반경</label>
+              <output id="radiusValue" for="radius">2.80</output>
+            </div>
+            <input id="radius" type="range" min="1.40" max="4.40" step="0.05" value="2.80" />
+            <div class="scale-row">
+              <span>가까움</span>
+              <span>x(t), z(t)</span>
+              <span>멀어짐</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <label for="height">수직 진폭</label>
+              <output id="heightValue" for="height">1.10</output>
+            </div>
+            <input id="height" type="range" min="0.10" max="2.60" step="0.05" value="1.10" />
+            <div class="scale-row">
+              <span>평면적</span>
+              <span>y(t)</span>
+              <span>입체적</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <label for="irregularity">불규칙성</label>
+              <output id="irregularityValue" for="irregularity">0.45</output>
+            </div>
+            <input id="irregularity" type="range" min="0.00" max="1.00" step="0.01" value="0.45" />
+            <div class="scale-row">
+              <span>규칙</span>
+              <span>합성 사인항</span>
+              <span>불규칙</span>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button id="pauseButton" type="button">일시정지</button>
+            <button id="resetButton" type="button" class="secondary">시간 초기화</button>
+          </div>
+
+          <dl class="metric-list">
+            <div>
+              <dt>조준각</dt>
+              <dd id="angleMetric">theta 0.0 deg / phi 0.0 deg</dd>
+            </div>
+            <div>
+              <dt>몫의 미분 결과</dt>
+              <dd id="quotientMetric">(x z' - z x') / (x^2 + z^2)</dd>
+            </div>
+            <div>
+              <dt>합성 각속도</dt>
+              <dd id="compositeMetric">0.000 rad/s</dd>
+            </div>
+            <div>
+              <dt>구면 회전축</dt>
+              <dd id="axisMetric">(0.00, 0.00, 0.00)</dd>
+            </div>
+          </dl>
+        </aside>
+      </section>
+
+      <section class="report-grid" aria-label="보고서 단계별 내용">
+        <article>
+          <h2>단계별 검증</h2>
+          <ol class="flow-list">
+            <li>타겟 위치를 r(t) = (x(t), y(t), z(t))인 다변수 함수로 둔다.</li>
+            <li>수평 조준각 theta(t) = atan2(z, x), 수직 조준각 phi(t) = atan2(y, sqrt(x^2 + z^2))를 계산한다.</li>
+            <li>theta'(t), phi'(t)를 좌표 함수의 도함수와 몫의 미분법으로 구한다.</li>
+            <li>두 성분을 합쳐 |omega| = sqrt(theta'^2 + phi'^2)인 합성 각속도를 관찰한다.</li>
+            <li>방향 벡터가 단위구면 위를 움직일 때의 접선 방향과 회전축 u x u'를 지오데식 해석으로 연결한다.</li>
+          </ol>
+        </article>
+
+        <article>
+          <h2>수학-알고리즘 매핑</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>수학 개념</th>
+                <th>프로그램 변수</th>
+                <th>시각화 의미</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>다변수 함수</td>
+                <td>position(t)</td>
+                <td>3차원 공간에서 움직이는 타겟의 현재 좌표를 만든다.</td>
+              </tr>
+              <tr>
+                <td>삼각함수 역함수</td>
+                <td>yaw, pitch</td>
+                <td>관측점에서 타겟을 바라보는 조준 각도를 계산한다.</td>
+              </tr>
+              <tr>
+                <td>몫의 미분법</td>
+                <td>yawRate, pitchRate</td>
+                <td>각도 자체가 아니라 각도의 순간 변화율을 구한다.</td>
+              </tr>
+              <tr>
+                <td>벡터 합성</td>
+                <td>angularSpeed</td>
+                <td>수평·수직 각속도를 합쳐 조준 장치가 따라가야 할 회전량을 나타낸다.</td>
+              </tr>
+              <tr>
+                <td>지오데식</td>
+                <td>unit direction, axis</td>
+                <td>단위구면 위 최단 회전 방향과 조준 변화 방향을 연결한다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
